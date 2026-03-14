@@ -1,0 +1,6 @@
+{
+	"appId": "com.citydost.app",
+	"appName": "City Dost",
+	"webDir": "dist",
+	"bundledWebRuntime": false
+}

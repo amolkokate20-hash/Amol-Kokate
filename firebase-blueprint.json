@@ -1,0 +1,339 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Represents a user in the application.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "The unique identifier for the user."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "The user's email address."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "The user's display name."
+        },
+        "photoURL": {
+          "type": "string",
+          "description": "The user's profile photo URL."
+        },
+        "favorites": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "List of favorite service IDs."
+        },
+        "preferences": {
+          "type": "object",
+          "description": "User preferences (e.g., notifications, location)."
+        },
+        "isPrime": {
+          "type": "boolean",
+          "description": "Whether the user is a prime member."
+        },
+        "walletBalance": {
+          "type": "number",
+          "description": "The user's wallet balance."
+        },
+        "kycStatus": {
+          "type": "string",
+          "enum": ["none", "pending", "approved", "rejected"],
+          "description": "The user's KYC status."
+        },
+        "kycDetails": {
+          "type": "object",
+          "properties": {
+            "aadhar": { "type": "string" },
+            "pan": { "type": "string" }
+          },
+          "description": "The user's KYC details."
+        },
+        "referralCode": {
+          "type": "string",
+          "description": "The user's unique referral code."
+        },
+        "referredBy": {
+          "type": "string",
+          "description": "The referral code of the user who referred this user."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["user", "salesman", "sub-admin", "admin"],
+          "description": "The role of the user."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The time the user was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The time the user was last updated."
+        }
+      },
+      "required": ["uid", "email", "createdAt", "updatedAt"]
+    },
+    "Referral": {
+      "title": "Referral",
+      "description": "Represents a referral relationship.",
+      "type": "object",
+      "properties": {
+        "referrerId": {
+          "type": "string",
+          "description": "The ID of the user who referred."
+        },
+        "referredId": {
+          "type": "string",
+          "description": "The ID of the user who was referred."
+        },
+        "referredName": {
+          "type": "string",
+          "description": "The name of the user who was referred."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The time the referral happened."
+        }
+      },
+      "required": ["referrerId", "referredId", "referredName", "createdAt"]
+    },
+    "Withdrawal": {
+      "title": "Withdrawal",
+      "description": "Represents a wallet withdrawal request.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "The ID of the user requesting the withdrawal."
+        },
+        "amount": {
+          "type": "number",
+          "description": "The amount to withdraw."
+        },
+        "method": {
+          "type": "string",
+          "enum": ["bank", "phonepe", "gpay"],
+          "description": "The withdrawal method."
+        },
+        "details": {
+          "type": "object",
+          "description": "The withdrawal details (e.g., account number, UPI ID)."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "completed", "failed"],
+          "description": "The status of the withdrawal."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The time the withdrawal was requested."
+        }
+      },
+      "required": ["userId", "amount", "method", "details", "status", "createdAt"]
+    },
+    "Earning": {
+      "title": "Earning",
+      "description": "Represents a wallet earning record.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "The ID of the user who earned the reward."
+        },
+        "amount": {
+          "type": "number",
+          "description": "The amount earned."
+        },
+        "reason": {
+          "type": "string",
+          "description": "The reason for the earning."
+        },
+        "type": {
+          "type": "string",
+          "enum": ["status", "offer", "review", "referral"],
+          "description": "The type of earning."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The time the reward was earned."
+        }
+      },
+      "required": ["userId", "amount", "reason", "type", "createdAt"]
+    },
+    "Task": {
+      "title": "Task",
+      "description": "Represents a user task.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "The ID of the user who owns the task."
+        },
+        "title": {
+          "type": "string",
+          "description": "The title of the task."
+        },
+        "description": {
+          "type": "string",
+          "description": "The description of the task."
+        },
+        "dueDate": {
+          "type": "string",
+          "format": "date",
+          "description": "The due date of the task."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "completed"],
+          "description": "The status of the task."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The time the task was created."
+        }
+      },
+      "required": ["userId", "title", "status", "createdAt"]
+    },
+    "AppSetting": {
+      "title": "AppSetting",
+      "description": "Represents global app settings like ticker.",
+      "type": "object",
+      "properties": {
+        "tickerText": {
+          "type": "string",
+          "description": "The text for the news ticker."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The time the settings were updated."
+        }
+      }
+    },
+    "Category": {
+      "title": "Category",
+      "description": "Represents a service category.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "The unique identifier for the category."
+        },
+        "label": {
+          "type": "string",
+          "description": "The display label for the category."
+        },
+        "icon": {
+          "type": "string",
+          "description": "The icon name for the category."
+        },
+        "subcategories": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "List of subcategories."
+        }
+      },
+      "required": ["id", "label", "icon"]
+    },
+    "Banner": {
+      "title": "Banner",
+      "description": "Represents a city or slider banner.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "The unique identifier for the banner."
+        },
+        "image": {
+          "type": "string",
+          "description": "The image URL."
+        },
+        "title": {
+          "type": "string",
+          "description": "The title of the banner."
+        },
+        "subtitle": {
+          "type": "string",
+          "description": "The subtitle of the banner."
+        },
+        "isPro": {
+          "type": "boolean",
+          "description": "Whether it's a pro banner."
+        },
+        "serviceId": {
+          "type": "string",
+          "description": "The associated service ID."
+        },
+        "type": {
+          "type": "string",
+          "enum": ["slider", "city"],
+          "description": "The type of banner."
+        }
+      },
+      "required": ["id", "image", "title", "type"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/User"
+      },
+      "description": "Stores user profiles and settings."
+    },
+    "/withdrawals/{withdrawalId}": {
+      "schema": {
+        "$ref": "#/entities/Withdrawal"
+      },
+      "description": "Stores wallet withdrawal requests."
+    },
+    "/earnings/{earningId}": {
+      "schema": {
+        "$ref": "#/entities/Earning"
+      },
+      "description": "Stores wallet earning records."
+    },
+    "/referrals/{referralId}": {
+      "schema": {
+        "$ref": "#/entities/Referral"
+      },
+      "description": "Stores referral relationships."
+    },
+    "/tasks/{taskId}": {
+      "schema": {
+        "$ref": "#/entities/Task"
+      },
+      "description": "Stores user tasks."
+    },
+    "/settings/{settingId}": {
+      "schema": {
+        "$ref": "#/entities/AppSetting"
+      },
+      "description": "Stores global app settings."
+    },
+    "/categories/{categoryId}": {
+      "schema": {
+        "$ref": "#/entities/Category"
+      },
+      "description": "Stores service categories."
+    },
+    "/banners/{bannerId}": {
+      "schema": {
+        "$ref": "#/entities/Banner"
+      },
+      "description": "Stores banners."
+    }
+  }
+}
