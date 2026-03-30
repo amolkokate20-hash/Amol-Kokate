@@ -9,6 +9,10 @@
           "type": "string",
           "description": "The unique identifier for the user."
         },
+        "displayId": {
+          "type": "string",
+          "description": "The user's display ID (e.g., CD121)."
+        },
         "email": {
           "type": "string",
           "format": "email",
@@ -28,6 +32,56 @@
             "type": "string"
           },
           "description": "List of favorite service IDs."
+        },
+        "followedBusinesses": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "List of followed business IDs."
+        },
+        "viewedStatuses": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "List of viewed status IDs."
+        },
+        "reviewedServices": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "List of reviewed service IDs."
+        },
+        "savedReels": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "List of saved reel IDs."
+        },
+        "savedStatuses": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "List of saved status IDs."
+        },
+        "viewedReels": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "List of viewed reel IDs."
+        },
+        "reelPoints": {
+          "type": "number",
+          "description": "Total points earned from watching reels."
+        },
+        "viewedReelsPoints": {
+          "type": "object",
+          "description": "Map of reel IDs to points earned for that reel."
         },
         "preferences": {
           "type": "object",
@@ -284,6 +338,181 @@
         }
       },
       "required": ["id", "image", "title", "type"]
+    },
+    "Business": {
+      "title": "Business",
+      "description": "Represents a business profile.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "The UID of the business owner."
+        },
+        "name": {
+          "type": "string",
+          "description": "The business name."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "The business email."
+        },
+        "address": {
+          "type": "string",
+          "description": "The business address."
+        },
+        "location": {
+          "type": "string",
+          "description": "The Google Maps location URL."
+        },
+        "whatsapp": {
+          "type": "string",
+          "description": "The WhatsApp number."
+        },
+        "instagram": {
+          "type": "string",
+          "description": "The Instagram handle or URL."
+        },
+        "mobile": {
+          "type": "string",
+          "description": "The business mobile number."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The time the business profile was last updated."
+        }
+      },
+      "required": ["ownerId", "name"]
+    },
+    "StatusUpdate": {
+      "title": "StatusUpdate",
+      "description": "Represents a status update posted by a Prime member.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "The ID of the user who posted the status."
+        },
+        "category": {
+          "type": "string",
+          "description": "The category of the status."
+        },
+        "subcategory": {
+          "type": "string",
+          "description": "The subcategory of the status."
+        },
+        "type": {
+          "type": "string",
+          "enum": ["text", "image", "video"],
+          "description": "The type of status update."
+        },
+        "content": {
+          "type": "string",
+          "description": "The text content of the status."
+        },
+        "mediaUrl": {
+          "type": "string",
+          "description": "The URL of the uploaded image or video."
+        },
+        "likes": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "List of user IDs who liked the status."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The time the status was posted."
+        }
+      },
+      "required": ["userId", "category", "subcategory", "type", "createdAt"]
+    },
+    "Reel": {
+      "title": "Reel",
+      "description": "Represents a short video reel.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "The ID of the user who posted the reel."
+        },
+        "videoUrl": {
+          "type": "string",
+          "description": "The URL of the video file."
+        },
+        "caption": {
+          "type": "string",
+          "description": "The caption for the reel."
+        },
+        "description": {
+          "type": "string",
+          "description": "The detailed description for the reel."
+        },
+        "tags": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "List of tags for the reel."
+        },
+        "category": {
+          "type": "string",
+          "description": "The category of the reel."
+        },
+        "subcategory": {
+          "type": "string",
+          "description": "The subcategory of the reel."
+        },
+        "likes": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "List of user IDs who liked the reel."
+        },
+        "comments": {
+          "type": "integer",
+          "description": "The number of comments on the reel."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The time the reel was posted."
+        },
+        "scheduledAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The time the reel is scheduled to be posted."
+        }
+      },
+      "required": ["userId", "videoUrl", "createdAt"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "Represents a push notification.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "The ID of the user to receive the notification."
+        },
+        "title": {
+          "type": "string",
+          "description": "The title of the notification."
+        },
+        "message": {
+          "type": "string",
+          "description": "The message body of the notification."
+        },
+        "type": {
+          "type": "string",
+          "enum": ["emergency", "service", "event", "status"],
+          "description": "The type of notification."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The time the notification was created."
+        }
+      },
+      "required": ["title", "message", "createdAt"]
     }
   },
   "firestore": {
@@ -292,6 +521,18 @@
         "$ref": "#/entities/User"
       },
       "description": "Stores user profiles and settings."
+    },
+    "/businesses/{businessId}": {
+      "schema": {
+        "$ref": "#/entities/Business"
+      },
+      "description": "Stores business profiles."
+    },
+    "/statuses/{statusId}": {
+      "schema": {
+        "$ref": "#/entities/StatusUpdate"
+      },
+      "description": "Stores status updates posted by Prime members."
     },
     "/withdrawals/{withdrawalId}": {
       "schema": {
@@ -334,6 +575,18 @@
         "$ref": "#/entities/Banner"
       },
       "description": "Stores banners."
+    },
+    "/reels/{reelId}": {
+      "schema": {
+        "$ref": "#/entities/Reel"
+      },
+      "description": "Stores short video reels."
+    },
+    "/notifications/{notificationId}": {
+      "schema": {
+        "$ref": "#/entities/Notification"
+      },
+      "description": "Stores push notifications."
     }
   }
 }

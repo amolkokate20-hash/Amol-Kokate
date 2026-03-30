@@ -10,10 +10,19 @@ service cloud.firestore {
     // Document ID: {userId} (matches auth.uid)
     // Fields:
     //   - uid: string (required)
+    //   - displayId: string (optional)
     //   - email: string (required)
     //   - displayName: string (optional)
     //   - photoURL: string (optional)
     //   - favorites: list of strings (optional)
+    //   - followedBusinesses: list of strings (optional)
+    //   - viewedStatuses: list of strings (optional)
+    //   - reviewedServices: list of strings (optional)
+    //   - savedReels: list of strings (optional)
+    //   - savedStatuses: list of strings (optional)
+    //   - viewedReels: list of strings (optional)
+    //   - reelPoints: number (optional)
+    //   - viewedReelsPoints: map (optional)
     //   - preferences: map (optional)
     //   - isPrime: boolean (optional)
     //   - walletBalance: number (optional)
@@ -61,6 +70,19 @@ service cloud.firestore {
     //   - status: string (required, enum: 'pending', 'completed')
     //   - createdAt: timestamp (required)
     //
+    // Collection: orders
+    // Document ID: auto-generated
+    // Fields:
+    //   - userId: string (required)
+    //   - item: map (required)
+    //   - type: string (required, enum: 'room', 'product')
+    //   - businessName: string (required)
+    //   - businessId: string (required)
+    //   - status: string (required, enum: 'Confirmed', 'Pending', 'Cancelled', 'Delivered', 'Checked-in')
+    //   - amount: number (required)
+    //   - estimatedTime: string (optional)
+    //   - createdAt: timestamp (required)
+    //
     // ===============================================================
 
     // ===============================================================
@@ -72,7 +94,13 @@ service cloud.firestore {
 
     function isAdmin() {
       return isAuthenticated() &&
-        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
+        ((exists(/databases/$(database)/documents/users/$(request.auth.uid)) && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin') ||
+          (request.auth.token.email == "amolkokate20@gmail.com" && request.auth.token.email_verified == true));
+    }
+
+    function isAuthorized() {
+      return isAuthenticated() &&
+        ((exists(/databases/$(database)/documents/users/$(request.auth.uid)) && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['admin', 'sub-admin']) ||
           (request.auth.token.email == "amolkokate20@gmail.com" && request.auth.token.email_verified == true));
     }
 
@@ -111,15 +139,25 @@ service cloud.firestore {
     // Domain Validators
     // ===============================================================
     
-    function isValidUser(data) {
-      return hasRequiredFields(['uid', 'email', 'createdAt', 'updatedAt']) &&
-             data.uid is string && data.uid == request.auth.uid &&
-             isValidEmail(data.email) &&
-             data.createdAt is timestamp &&
-             data.updatedAt is timestamp &&
+    function isValidUser(data, isUpdate) {
+      let authorized = isAuthorized();
+      return (isUpdate || hasRequiredFields(['uid', 'email', 'createdAt', 'updatedAt'])) &&
+             (authorized || !('uid' in data) || (data.uid is string && data.uid == request.auth.uid)) &&
+             (!('email' in data) || isValidEmail(data.email)) &&
+             (!('createdAt' in data) || data.createdAt is timestamp) &&
+             (!('updatedAt' in data) || data.updatedAt is timestamp) &&
              (!('displayName' in data) || data.displayName == null || (data.displayName is string && data.displayName.size() <= 100)) &&
+             (!('displayId' in data) || data.displayId == null || (data.displayId is string && data.displayId.size() <= 20)) &&
              (!('photoURL' in data) || data.photoURL == null || (data.photoURL is string && data.photoURL.size() <= 1000)) &&
              (!('favorites' in data) || data.favorites == null || (data.favorites is list && data.favorites.size() <= 1000)) &&
+             (!('followedBusinesses' in data) || data.followedBusinesses == null || (data.followedBusinesses is list && data.followedBusinesses.size() <= 1000)) &&
+             (!('viewedStatuses' in data) || data.viewedStatuses == null || (data.viewedStatuses is list && data.viewedStatuses.size() <= 5000)) &&
+             (!('reviewedServices' in data) || data.reviewedServices == null || (data.reviewedServices is list && data.reviewedServices.size() <= 1000)) &&
+             (!('savedReels' in data) || data.savedReels == null || (data.savedReels is list && data.savedReels.size() <= 1000)) &&
+             (!('savedStatuses' in data) || data.savedStatuses == null || (data.savedStatuses is list && data.savedStatuses.size() <= 1000)) &&
+             (!('viewedReels' in data) || data.viewedReels == null || (data.viewedReels is list && data.viewedReels.size() <= 5000)) &&
+             (!('reelPoints' in data) || data.reelPoints == null || data.reelPoints is number) &&
+             (!('viewedReelsPoints' in data) || data.viewedReelsPoints == null || data.viewedReelsPoints is map) &&
              (!('preferences' in data) || data.preferences == null || data.preferences is map) &&
              (!('isPrime' in data) || data.isPrime == null || data.isPrime is bool) &&
              (!('walletBalance' in data) || data.walletBalance == null || data.walletBalance is number) &&
@@ -167,58 +205,218 @@ service cloud.firestore {
              data.createdAt is timestamp;
     }
 
+    function isValidBusiness(data) {
+      let isCreate = resource == null;
+      return (isCreate ? hasRequiredFields(['ownerId', 'name']) : true) &&
+             (!('ownerId' in data) || data.ownerId is string) &&
+             (!('name' in data) || (data.name is string && data.name.size() > 0 && data.name.size() <= 100)) &&
+             (!('email' in data) || data.email == null || isValidEmail(data.email)) &&
+             (!('address' in data) || data.address == null || (data.address is string && data.address.size() <= 500)) &&
+             (!('location' in data) || data.location == null || (data.location is string && data.location.size() <= 500)) &&
+             (!('whatsapp' in data) || data.whatsapp == null || (data.whatsapp is string && data.whatsapp.size() <= 20)) &&
+             (!('instagram' in data) || data.instagram == null || (data.instagram is string && data.instagram.size() <= 100)) &&
+             (!('mobile' in data) || data.mobile == null || (data.mobile is string && data.mobile.size() <= 20)) &&
+             (!('updatedAt' in data) || data.updatedAt == null || data.updatedAt is timestamp) &&
+             (!('verified' in data) || data.verified == null || data.verified is bool);
+    }
+
+    function isPrime() {
+      return isAuthenticated() &&
+        ((exists(/databases/$(database)/documents/users/$(request.auth.uid)) && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('isPrime', false) == true) ||
+          (request.auth.token.email == "amolkokate20@gmail.com" && request.auth.token.email_verified == true));
+    }
+
+    function isValidStatusUpdate(data) {
+      return hasRequiredFields(['userId', 'category', 'subcategory', 'type', 'createdAt']) &&
+             data.userId is string && data.userId == request.auth.uid &&
+             data.category is string && data.category.size() > 0 &&
+             data.subcategory is string && data.subcategory.size() > 0 &&
+             data.type in ['text', 'image', 'video'] &&
+             (!('content' in data) || data.content == null || (data.content is string && data.content.size() <= 2000)) &&
+             (!('mediaUrl' in data) || data.mediaUrl == null || (data.mediaUrl is string && data.mediaUrl.size() <= 1000)) &&
+             (!('likes' in data) || data.likes == null || data.likes is list) &&
+             data.createdAt is timestamp;
+    }
+
+    function isValidReel(data) {
+      return hasRequiredFields(['userId', 'videoUrl', 'createdAt']) &&
+             data.userId is string && data.userId == request.auth.uid &&
+             data.videoUrl is string && data.videoUrl.size() > 0 && data.videoUrl.size() <= 1000 &&
+             (!('caption' in data) || data.caption == null || (data.caption is string && data.caption.size() <= 2000)) &&
+             (!('description' in data) || data.description == null || (data.description is string && data.description.size() <= 5000)) &&
+             (!('tags' in data) || data.tags == null || (data.tags is list && data.tags.size() <= 20)) &&
+             (!('category' in data) || data.category == null || (data.category is string && data.category.size() <= 100)) &&
+             (!('subcategory' in data) || data.subcategory == null || (data.subcategory is string && data.subcategory.size() <= 100)) &&
+             (!('likes' in data) || data.likes == null || data.likes is list) &&
+             (!('comments' in data) || data.comments == null || data.comments is number) &&
+             data.createdAt is timestamp &&
+             (!('scheduledAt' in data) || data.scheduledAt == null || data.scheduledAt is timestamp);
+    }
+
+    function isValidNotification(data) {
+      return hasRequiredFields(['title', 'message', 'createdAt']) &&
+             data.title is string && data.title.size() > 0 && data.title.size() <= 100 &&
+             data.message is string && data.message.size() > 0 && data.message.size() <= 500 &&
+             (!('userId' in data) || data.userId == null || data.userId is string) &&
+             (!('type' in data) || data.type in ['emergency', 'service', 'event', 'status']) &&
+             data.createdAt is timestamp;
+    }
+
+    function isValidBanner(data) {
+      return hasRequiredFields(['image', 'title', 'subtitle', 'isPro', 'serviceId']) &&
+             data.image is string && data.image.size() <= 1000 &&
+             data.title is string && data.title.size() <= 100 &&
+             data.subtitle is string && data.subtitle.size() <= 200 &&
+             data.isPro is bool &&
+             data.serviceId is string && data.serviceId.size() <= 50;
+    }
+
+    function isValidOrder(data) {
+      return hasRequiredFields(['userId', 'item', 'type', 'businessName', 'businessId', 'status', 'amount', 'createdAt']) &&
+             data.userId is string && data.userId == request.auth.uid &&
+             data.item is map &&
+             data.type in ['room', 'product'] &&
+             data.businessName is string && data.businessName.size() <= 200 &&
+             data.businessId is string && data.businessId.size() <= 50 &&
+             data.status in ['Confirmed', 'Pending', 'Cancelled', 'Delivered', 'Checked-in'] &&
+             data.amount is number && data.amount >= 0 &&
+             (!('estimatedTime' in data) || data.estimatedTime == null || (data.estimatedTime is string && data.estimatedTime.size() <= 100)) &&
+             data.createdAt is timestamp;
+    }
+
     // ===============================================================
     // Rules
     // ===============================================================
 
+    match /test/{docId} {
+      allow read: if true;
+    }
+    
+    match /users {
+      allow list: if isAuthenticated();
+    }
+
     match /users/{userId} {
-      allow read: if isOwner(userId) || isAdmin();
-      allow create: if (isOwner(userId) && isValidUser(request.resource.data) && uidUnchanged() && (!('role' in request.resource.data) || request.resource.data.role == 'user')) || isAdmin();
-      allow update: if (isOwner(userId) && isValidUser(request.resource.data) && uidNotModified() && (!('role' in request.resource.data) || request.resource.data.role == resource.data.role)) || isAdmin();
+      allow read: if isOwner(userId) || isAuthorized();
+      allow create: if (isOwner(userId) && isValidUser(request.resource.data, false) && uidUnchanged() && (!('role' in request.resource.data) || request.resource.data.role == 'user')) || isAdmin();
+      allow update: if (isOwner(userId) && isValidUser(request.resource.data, true) && uidNotModified() && (!('role' in request.resource.data) || request.resource.data.role == resource.data.role)) || (isAuthorized() && isValidUser(request.resource.data, true));
       allow delete: if isOwner(userId) || isAdmin();
     }
 
+    match /businesses {
+      allow list: if true;
+    }
+    match /businesses/{businessId} {
+      allow read: if true; // Businesses are public
+      allow create: if isAuthenticated() && isValidBusiness(request.resource.data) && request.resource.data.ownerId == request.auth.uid;
+      allow update: if isAuthenticated() && isValidBusiness(request.resource.data) && (resource.data.ownerId == request.auth.uid || isAuthorized());
+      allow delete: if isAuthorized();
+    }
+
+    match /statuses {
+      allow list: if true;
+    }
+    match /statuses/{statusId} {
+      allow read: if true; // Statuses are public
+      allow create: if isPrime() && isValidStatusUpdate(request.resource.data);
+      allow update: if isAuthenticated() && (
+        (resource.data.userId == request.auth.uid && isValidStatusUpdate(request.resource.data)) ||
+        (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likes']) && 
+         request.resource.data.likes is list && request.resource.data.likes.size() <= 10000)
+      );
+      allow delete: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAuthorized());
+    }
+
+    match /withdrawals {
+      allow list: if isAuthenticated();
+    }
     match /withdrawals/{withdrawalId} {
-      allow read: if isAuthenticated() && resource.data.userId == request.auth.uid;
+      allow read: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAuthorized());
       allow create: if isAuthenticated() && isValidWithdrawal(request.resource.data) && request.resource.data.userId == request.auth.uid;
       allow update: if false; // Users cannot update withdrawals once submitted
       allow delete: if false; // Users cannot delete withdrawal records
     }
 
+    match /earnings {
+      allow list: if isAuthenticated();
+    }
     match /earnings/{earningId} {
-      allow read: if isAuthenticated() && resource.data.userId == request.auth.uid;
+      allow read: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAuthorized());
       allow create: if isAuthenticated() && isValidEarning(request.resource.data) && request.resource.data.userId == request.auth.uid;
       allow update: if false;
       allow delete: if false;
     }
 
+    match /referrals {
+      allow list: if isAuthenticated();
+    }
     match /referrals/{referralId} {
-      allow read: if isAuthenticated() && (resource.data.referrerId == request.auth.uid || resource.data.referredId == request.auth.uid);
-      allow create: if isAuthenticated() && isValidReferral(request.resource.data) && request.referrerId == request.auth.uid;
+      allow read: if isAuthenticated() && (resource.data.referrerId == request.auth.uid || resource.data.referredId == request.auth.uid || isAuthorized());
+      allow create: if isAuthenticated() && isValidReferral(request.resource.data) && request.resource.data.referrerId == request.auth.uid;
       allow update: if false;
       allow delete: if false;
     }
 
+    match /tasks {
+      allow list: if isAuthenticated();
+    }
     match /tasks/{taskId} {
-      allow read: if isAuthenticated() && resource.data.userId == request.auth.uid;
+      allow read: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAuthorized());
       allow create: if isAuthenticated() && isValidTask(request.resource.data) && request.resource.data.userId == request.auth.uid;
-      allow update: if isAuthenticated() && isValidTask(request.resource.data) && resource.data.userId == request.auth.uid;
-      allow delete: if isAuthenticated() && resource.data.userId == request.auth.uid;
+      allow update: if isAuthenticated() && isValidTask(request.resource.data) && (resource.data.userId == request.auth.uid || isAuthorized());
+      allow delete: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAuthorized());
     }
 
+    match /orders/{orderId} {
+      allow read: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAuthorized());
+      allow create: if isAuthenticated() && isValidOrder(request.resource.data) && request.resource.data.userId == request.auth.uid;
+      allow update: if isAuthorized() && isValidOrder(request.resource.data);
+      allow delete: if isAuthorized();
+    }
+
+    match /settings {
+      allow list: if true;
+    }
     match /settings/{settingId} {
       allow read: if true;
-      allow write: if isAdmin();
+      allow write: if isAuthorized();
     }
 
+    match /categories {
+      allow list: if true;
+    }
     match /categories/{categoryId} {
       allow read: if true;
-      allow write: if isAdmin();
+      allow write: if isAuthorized();
     }
 
+    match /banners {
+      allow list: if true;
+    }
     match /banners/{bannerId} {
       allow read: if true;
-      allow write: if isAdmin();
+      allow write: if isAuthorized() && isValidBanner(request.resource.data);
+    }
+
+    match /reels {
+      allow list: if true;
+    }
+    match /reels/{reelId} {
+      allow read: if true;
+      allow create: if isPrime() && isValidReel(request.resource.data) && request.resource.data.userId == request.auth.uid;
+      allow update: if isAuthenticated() && (
+        (resource.data.userId == request.auth.uid && isValidReel(request.resource.data)) ||
+        (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likes']) && 
+         request.resource.data.likes is list && request.resource.data.likes.size() <= 10000)
+      );
+      allow delete: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAuthorized());
+    }
+
+    match /notifications/{notificationId} {
+      allow read: if isAuthenticated() && (!('userId' in resource.data) || resource.data.userId == null || resource.data.userId == request.auth.uid);
+      allow create: if isAuthorized() && isValidNotification(request.resource.data);
+      allow update: if false;
+      allow delete: if isAuthorized();
     }
   }
 }
