@@ -34,6 +34,62 @@
       },
       "required": ["pollId", "userId", "optionId", "createdAt"]
     },
+    "RecentCall": {
+      "title": "RecentCall",
+      "description": "Represents a recent business interaction or lead.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "The ID of the user who made the call."
+        },
+        "businessId": {
+          "type": "string",
+          "description": "The ID of the business interacted with."
+        },
+        "businessName": {
+          "type": "string",
+          "description": "The name of the business."
+        },
+        "businessMobile": {
+          "type": "string",
+          "description": "The mobile number of the business."
+        },
+        "type": {
+          "type": "string",
+          "enum": ["call", "message"],
+          "description": "Type of interaction."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["New", "Contacted", "Interested", "Visit Scheduled", "Deal Closed", "Lost Lead"],
+          "description": "Status of the lead."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Notes about the interaction."
+        },
+        "userName": {
+          "type": "string",
+          "description": "Name of the user."
+        },
+        "location": {
+          "type": "string",
+          "description": "Location of the user."
+        },
+        "priority": {
+          "type": "string",
+          "enum": ["High", "Medium", "Low"],
+          "description": "Priority of the lead."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The time of interaction."
+        }
+      },
+      "required": ["userId", "businessId", "businessName", "type", "createdAt", "status"]
+    },
     "User": {
       "title": "User",
       "description": "Represents a user in the application.",
@@ -678,6 +734,12 @@
         "$ref": "#/entities/PollVote"
       },
       "description": "Stores user votes for polls."
+    },
+    "/recentCalls/{callId}": {
+      "schema": {
+        "$ref": "#/entities/RecentCall"
+      },
+      "description": "Stores recent business interactions."
     }
   }
 }

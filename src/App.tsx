@@ -1421,6 +1421,43 @@ function App() {
   const [checkoutItem, setCheckoutItem] = useState<any>(null);
   const [checkoutType, setCheckoutType] = useState<'room' | 'product' | null>(null);
   const [orders, setOrders] = useState<any[]>([]);
+  const [recentCalls, setRecentCalls] = useState<any[]>([]);
+  
+  const logInteraction = async (businessId: string, businessName: string, businessMobile: string, type: 'call' | 'message') => {
+    if (!auth.currentUser) return;
+    try {
+      await addDoc(collection(db, 'recentCalls'), {
+        userId: auth.currentUser.uid,
+        businessId,
+        businessName,
+        businessMobile,
+        type,
+        status: 'New',
+        notes: '',
+        createdAt: serverTimestamp()
+      });
+    } catch (error) {
+      console.error("Error logging interaction:", error);
+    }
+  };
+
+  const updateLead = async (callId: string, updates: any) => {
+    try {
+      await updateDoc(doc(db, 'recentCalls', callId), updates);
+    } catch (error) {
+      console.error("Error updating lead:", error);
+    }
+  };
+
+  useEffect(() => {
+    if (!auth.currentUser) return;
+    const callsQuery = query(collection(db, 'recentCalls'), where('userId', '==', auth.currentUser.uid), orderBy('createdAt', 'desc'));
+    const unsubCalls = onSnapshot(callsQuery, (snapshot) => {
+      const callsData = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+      setRecentCalls(callsData);
+    });
+    return () => unsubCalls();
+  }, [auth.currentUser]);
   const [selectedOrder, setSelectedOrder] = useState<any>(null);
   const [showOrderDetailsModal, setShowOrderDetailsModal] = useState(false);
   const [showPostModal, setShowPostModal] = useState(false);
@@ -3437,14 +3474,17 @@ function App() {
 
                     {/* Quick Action Buttons */}
                     <div className="flex items-center gap-2 mt-4 pt-4 border-t border-gray-50">
-                      <a 
-                        href={`tel:${service.phone}`}
-                        onClick={(e) => e.stopPropagation()}
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          logInteraction(service.id, service.name, service.phone, 'call');
+                          window.location.href = `tel:${service.phone}`;
+                        }}
                         className="flex-1 flex items-center justify-center gap-1.5 py-2 bg-blue-50 text-blue-600 rounded-xl text-[10px] font-bold active:scale-95 transition-transform"
                       >
                         <Phone className="w-3.5 h-3.5" />
                         {t.call}
-                      </a>
+                      </button>
                       <a 
                         href={`https://wa.me/${(service.whatsapp || service.phone || '').replace(/\D/g, '')}`}
                         target="_blank"
@@ -3929,24 +3969,28 @@ function App() {
 
                       {/* Quick Action Buttons */}
                       <div className="flex items-center gap-2 mt-4 pt-4 border-t border-gray-50">
-                        <a 
-                          href={`tel:${service.phone}`}
-                          onClick={(e) => e.stopPropagation()}
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            logInteraction(service.id, service.name, service.phone, 'call');
+                            window.location.href = `tel:${service.phone}`;
+                          }}
                           className="flex-1 flex items-center justify-center gap-1.5 py-2 bg-blue-50 text-blue-600 rounded-xl text-[10px] font-bold active:scale-95 transition-transform"
                         >
                           <Phone className="w-3.5 h-3.5" />
                           {t.call}
-                        </a>
-                        <a 
-                          href={`https://wa.me/${(service.whatsapp || service.phone || '').replace(/\D/g, '')}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          onClick={(e) => e.stopPropagation()}
+                        </button>
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            logInteraction(service.id, service.name, service.phone, 'message');
+                            window.open(`https://wa.me/${(service.whatsapp || service.phone || '').replace(/\D/g, '')}`, '_blank');
+                          }}
                           className="flex-1 flex items-center justify-center gap-1.5 py-2 bg-green-50 text-green-600 rounded-xl text-[10px] font-bold active:scale-95 transition-transform"
                         >
                           <MessageCircle className="w-3.5 h-3.5" />
                           {t.whatsapp}
-                        </a>
+                        </button>
                         <a 
                           href={service.location}
                           target="_blank"
@@ -4024,24 +4068,28 @@ function App() {
 
                       {/* Quick Action Buttons */}
                       <div className="flex items-center gap-2 mt-4 pt-4 border-t border-gray-50">
-                        <a 
-                          href={`tel:${service.phone}`}
-                          onClick={(e) => e.stopPropagation()}
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            logInteraction(service.id, service.name, service.phone, 'call');
+                            window.location.href = `tel:${service.phone}`;
+                          }}
                           className="flex-1 flex items-center justify-center gap-1.5 py-2 bg-blue-50 text-blue-600 rounded-xl text-[10px] font-bold active:scale-95 transition-transform"
                         >
                           <Phone className="w-3.5 h-3.5" />
                           {t.call}
-                        </a>
-                        <a 
-                          href={`https://wa.me/${(service.whatsapp || service.phone || '').replace(/\D/g, '')}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          onClick={(e) => e.stopPropagation()}
+                        </button>
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            logInteraction(service.id, service.name, service.phone, 'message');
+                            window.open(`https://wa.me/${(service.whatsapp || service.phone || '').replace(/\D/g, '')}`, '_blank');
+                          }}
                           className="flex-1 flex items-center justify-center gap-1.5 py-2 bg-green-50 text-green-600 rounded-xl text-[10px] font-bold active:scale-95 transition-transform"
                         >
                           <MessageCircle className="w-3.5 h-3.5" />
                           {t.whatsapp}
-                        </a>
+                        </button>
                         <a 
                           href={service.location}
                           target="_blank"
@@ -5806,6 +5854,71 @@ function App() {
                       <p className="text-[10px] text-gray-400 uppercase font-bold tracking-wider">PAN Number</p>
                       <p className="text-sm font-mono text-gray-800">{kycDetails.pan}</p>
                     </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Recent Calls Section */}
+              {recentCalls.length > 0 && (
+                <div className="bg-gray-50 rounded-2xl p-6 border border-gray-100 space-y-4">
+                  <div className="flex items-center gap-2 text-blue-600 mb-2">
+                    <Phone className="w-5 h-5" />
+                    <span className="font-bold">CRM Leads / Recent Calls</span>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2 text-center">
+                    <div className="bg-white p-2 rounded-lg border">
+                      <p className="text-[10px] text-gray-500">New</p>
+                      <p className="font-bold text-sm">{recentCalls.filter(c => c.status === 'New').length}</p>
+                    </div>
+                    <div className="bg-white p-2 rounded-lg border">
+                      <p className="text-[10px] text-gray-500">Converted</p>
+                      <p className="font-bold text-sm text-green-600">{recentCalls.filter(c => c.status === 'Deal Closed').length}</p>
+                    </div>
+                    <div className="bg-white p-2 rounded-lg border">
+                      <p className="text-[10px] text-gray-500">Lost</p>
+                      <p className="font-bold text-sm text-red-600">{recentCalls.filter(c => c.status === 'Lost Lead').length}</p>
+                    </div>
+                  </div>
+                  <div className="space-y-3">
+                    {recentCalls.map((call) => (
+                      <div key={call.id} className="bg-white p-3 rounded-xl border border-gray-100 shadow-sm flex flex-col gap-2">
+                        <div className="flex justify-between items-center">
+                          <div>
+                            <p className="font-bold text-xs">{call.businessName}</p>
+                            <p className="text-[10px] text-gray-500">{call.businessMobile} • {call.type}</p>
+                          </div>
+                          <div className="flex gap-2">
+                            <button onClick={() => window.location.href = `tel:${call.businessMobile}`} className="p-2 bg-blue-50 text-blue-600 rounded-lg">
+                              <Phone className="w-4 h-4" />
+                            </button>
+                            <button onClick={() => window.location.href = `sms:${call.businessMobile}`} className="p-2 bg-green-50 text-green-600 rounded-lg">
+                              <MessageCircle className="w-4 h-4" />
+                            </button>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <select 
+                            value={call.status || 'New'} 
+                            onChange={(e) => updateLead(call.id, { status: e.target.value })}
+                            className="text-[10px] p-1 border rounded bg-gray-50"
+                          >
+                            <option value="New">New</option>
+                            <option value="Contacted">Contacted</option>
+                            <option value="Interested">Interested</option>
+                            <option value="Visit Scheduled">Visit Scheduled</option>
+                            <option value="Deal Closed">Deal Closed</option>
+                            <option value="Lost Lead">Lost Lead</option>
+                          </select>
+                          <input 
+                            type="text" 
+                            value={call.notes || ''} 
+                            onChange={(e) => updateLead(call.id, { notes: e.target.value })}
+                            placeholder="Add notes..."
+                            className="flex-1 text-[10px] p-1 border rounded bg-gray-50"
+                          />
+                        </div>
+                      </div>
+                    ))}
                   </div>
                 </div>
               )}

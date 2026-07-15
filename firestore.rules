@@ -182,6 +182,21 @@ service cloud.firestore {
              data.createdAt is timestamp;
     }
 
+    function isValidRecentCall(data) {
+      return hasRequiredFields(['userId', 'businessId', 'businessName', 'type', 'createdAt', 'status']) &&
+             data.userId is string && data.userId == request.auth.uid &&
+             data.businessId is string &&
+             data.businessName is string && data.businessName.size() <= 200 &&
+             (!('businessMobile' in data) || data.businessMobile == null || (data.businessMobile is string && data.businessMobile.size() <= 20)) &&
+             data.type in ['call', 'message'] &&
+             data.status in ['New', 'Contacted', 'Interested', 'Visit Scheduled', 'Deal Closed', 'Lost Lead'] &&
+             (!('notes' in data) || data.notes == null || (data.notes is string && data.notes.size() <= 2000)) &&
+             (!('userName' in data) || data.userName == null || (data.userName is string && data.userName.size() <= 200)) &&
+             (!('location' in data) || data.location == null || (data.location is string && data.location.size() <= 200)) &&
+             (!('priority' in data) || data.priority == null || data.priority in ['High', 'Medium', 'Low']) &&
+             data.createdAt is timestamp;
+    }
+
     function isValidWithdrawal(data) {
       return hasRequiredFields(['userId', 'amount', 'method', 'details', 'status', 'createdAt']) &&
              data.userId is string && data.userId == request.auth.uid &&
@@ -457,6 +472,16 @@ service cloud.firestore {
       allow create: if isAuthenticated() && isValidPollVote(request.resource.data);
       allow update: if false;
       allow delete: if isAuthorized();
+    }
+
+    match /recentCalls/{callId} {
+      allow read: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAuthorized());
+      allow create: if isAuthenticated() && isValidRecentCall(request.resource.data);
+      allow update: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAuthorized()) &&
+                     request.resource.data.userId == resource.data.userId &&
+                     request.resource.data.createdAt == resource.data.createdAt &&
+                     isValidRecentCall(request.resource.data);
+      allow delete: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAuthorized());
     }
 
     match /statusViews/{viewId} {
