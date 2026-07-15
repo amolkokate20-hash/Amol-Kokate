@@ -2,6 +2,7 @@
   "name": "City Dost",
   "description": "A local city companion app for Pimpri Chinchwad, providing access to emergency services, health, education, and more.",
   "requestFramePermissions": [
-    "geolocation"
+    "geolocation",
+    "camera"
   ]
 }

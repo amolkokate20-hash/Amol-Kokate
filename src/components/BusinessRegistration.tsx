@@ -276,17 +276,7 @@ export default function BusinessRegistration({ user }: BusinessRegistrationProps
                         onChange={async (e) => {
                           const file = e.target.files?.[0];
                           if (!file) return;
-                          setLoading(true);
-                          try {
-                            const storageRef = ref(storage, `logos/${Date.now()}_${file.name}`);
-                            await uploadBytes(storageRef, file);
-                            const url = await getDownloadURL(storageRef);
-                            setFormData(prev => ({ ...prev, logo: url }));
-                          } catch (err) {
-                            setError('Failed to upload logo.');
-                          } finally {
-                            setLoading(false);
-                          }
+                          setError('Image upload is currently unavailable.');
                         }}
                         className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-red-500 outline-none"
                       />

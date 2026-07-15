@@ -1,8 +1,8 @@
 import { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
-  appId: 'com.citydost.app',
-  appName: 'City Dost',
+  appId: 'com.mobileworld.app',
+  appName: 'Mobile World',
   webDir: 'dist'
 };
 

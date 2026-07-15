@@ -20,9 +20,11 @@ import {
   Share2, 
   Plus, 
   Star, 
-  MessageSquare 
+  MessageSquare,
+  QrCode
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
+import { QRCodeSVG } from 'qrcode.react';
 
 interface ServiceDetailsOverlayProps {
   selectedService: any;
@@ -66,6 +68,7 @@ const ServiceDetailsOverlay: React.FC<ServiceDetailsOverlayProps> = ({
   reviewedServices,
 }) => {
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
+  const [showQRCode, setShowQRCode] = useState(false);
 
   useEffect(() => {
     let interval: any;
@@ -330,19 +333,11 @@ const ServiceDetailsOverlay: React.FC<ServiceDetailsOverlayProps> = ({
                     <span className="text-[10px] font-bold">{t.map}</span>
                   </a>
                   <button 
-                    onClick={() => {
-                      if (navigator.share) {
-                        navigator.share({
-                          title: selectedService.name,
-                          text: `Check out ${selectedService.name} on Prime!`,
-                          url: window.location.href
-                        });
-                      }
-                    }}
+                    onClick={() => setShowQRCode(true)}
                     className="flex-1 flex flex-col items-center justify-center gap-1 py-2 rounded-xl bg-indigo-50 text-indigo-600 active:scale-95 transition-transform"
                   >
-                    <Share2 className="w-4 h-4" />
-                    <span className="text-[10px] font-bold">{t.share}</span>
+                    <QrCode className="w-4 h-4" />
+                    <span className="text-[10px] font-bold">QR Code</span>
                   </button>
                 </div>
               </div>
@@ -543,6 +538,16 @@ const ServiceDetailsOverlay: React.FC<ServiceDetailsOverlayProps> = ({
             </div>
           )}
 
+          {showQRCode && (
+            <div className="fixed inset-0 z-[200] bg-black/50 flex items-center justify-center p-4">
+              <div className="bg-white p-6 rounded-2xl flex flex-col items-center gap-4">
+                <h3 className="font-bold text-lg">Follow {selectedService.name}</h3>
+                <QRCodeSVG value={window.location.href} size={200} />
+                <p className="text-sm text-gray-500 text-center">Scan to open {selectedService.name} profile</p>
+                <button onClick={() => setShowQRCode(false)} className="px-4 py-2 bg-gray-200 rounded-xl">Close</button>
+              </div>
+            </div>
+          )}
         </motion.div>
       )}
     </AnimatePresence>

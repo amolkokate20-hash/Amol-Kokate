@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { cn, triggerHaptic } from '../lib/utils';
 import React, { useState, useEffect, useRef, Component, useMemo } from 'react';
 import { auth, db, storage } from './firebase';
 import { signInWithPopup, GoogleAuthProvider, signOut, onAuthStateChanged, RecaptchaVerifier, signInWithPhoneNumber } from 'firebase/auth';
@@ -98,6 +99,8 @@ import {
   Bike,
   Gem,
   Watch,
+  QrCode,
+  Crown,
   Sun,
   Moon,
   Users,
@@ -128,7 +131,6 @@ import {
   Newspaper,
   BarChart3,
   TriangleAlert,
-  Crown,
   Gift,
   Info as InfoIcon,
   MessageSquare,
@@ -167,6 +169,7 @@ import BusinessRegistration from './components/BusinessRegistration';
 import LoadingOverlay from './components/LoadingOverlay';
 import SubcategoryOverlay from './components/SubcategoryOverlay';
 import ServiceDetailsOverlay from './components/ServiceDetailsOverlay';
+import ScannerOverlay from './components/ScannerOverlay';
 import * as LucideIcons from 'lucide-react';
 
 export enum OperationType {
@@ -1006,12 +1009,20 @@ function App() {
   }, []);
 
   const [searchQuery, setSearchQuery] = useState('');
+  const [isListening, setIsListening] = useState(false);
+  const [isHapticsEnabled, setIsHapticsEnabled] = useState(true);
   const [statusFilter, setStatusFilter] = useState<string>('All');
+  const [advancedFilters, setAdvancedFilters] = useState({ rating: 0, distance: 5 });
   const [selectedCategory, setSelectedCategory] = useState<typeof activeCategories[0] | null>(null);
+
+  useEffect(() => {
+    (window as any).hapticsEnabled = isHapticsEnabled;
+  }, [isHapticsEnabled]);
   const [selectedSubcategory, setSelectedSubcategory] = useState<string | null>(null);
   const [selectedService, setSelectedService] = useState<any | null>(null);
   const [selectedReel, setSelectedReel] = useState<any | null>(null);
   const [selectedStatus, setSelectedStatus] = useState<any | null>(null);
+  const [showScanner, setShowScanner] = useState(false);
   const [showReviewForm, setShowReviewForm] = useState(false);
   const [newReview, setNewReview] = useState({ rating: 5, comment: '' });
   const [filterVerified, setFilterVerified] = useState(false);
@@ -1543,9 +1554,9 @@ function App() {
     if (reelSearchQuery) {
       const query = reelSearchQuery.toLowerCase();
       result = result.filter(r => 
-        (r.caption && r.caption.toLowerCase().includes(query)) ||
-        (r.description && r.description.toLowerCase().includes(query)) ||
-        (r.tags && r.tags.some((tag: string) => tag.toLowerCase().includes(query)))
+        (r.caption?.toLowerCase() || '').includes(query) ||
+        (r.description?.toLowerCase() || '').includes(query) ||
+        (r.tags && r.tags.some((tag: string) => (tag?.toLowerCase() || '').includes(query)))
       );
     }
     
@@ -1933,6 +1944,16 @@ function App() {
     }
   };
 
+  const upgradeToPrime = async () => {
+    if (!user) return;
+    try {
+      await updateDoc(doc(db, 'users', user.uid), { isPrime: true });
+      setUserData(prev => ({ ...prev, isPrime: true }));
+    } catch (err) {
+      handleFirestoreError(err, OperationType.UPDATE, `users/${user.uid}`);
+    }
+  };
+
   const handleUpdateBusinessProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user) return;
@@ -2302,6 +2323,8 @@ function App() {
       setTimeout(() => setToast(null), 3000);
       return;
     }
+
+    triggerHaptic();
     // For now, since statuses are mostly hardcoded, we'll just show a toast
     // If it's a dynamic status (has a userId), we could update Firestore
     if (update.userId) {
@@ -2409,8 +2432,22 @@ function App() {
   };
 
   const handleCommentStatus = (status: any) => {
+    triggerHaptic();
     setCommentingItem({ ...status, type: 'status' });
     setShowCommentModal(true);
+  };
+
+  const startListening = () => {
+    const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (SpeechRecognition) {
+      const recognition = new SpeechRecognition();
+      recognition.onstart = () => setIsListening(true);
+      recognition.onend = () => setIsListening(false);
+      recognition.onresult = (event: any) => {
+        setSearchQuery(event.results[0][0].transcript);
+      };
+      recognition.start();
+    }
   };
 
   const handleSubmitComment = async () => {
@@ -2557,7 +2594,7 @@ function App() {
   };
 
   const filteredCategories = activeCategories.filter(cat => 
-    (t[cat.id] || cat.label).toLowerCase().includes(searchQuery.toLowerCase())
+    (t[cat.id] || cat.label || '').toLowerCase().includes(searchQuery?.toLowerCase() || '')
   );
 
   const favoriteCategories = activeCategories.filter(cat => favorites.includes(cat.id));
@@ -2578,7 +2615,25 @@ function App() {
   });
 
   const handleViewStatus = (service: any, update: any) => {
-    setSelectedStatus({ service, update });
+    setSelectedStatus({ 
+      service: { 
+        id: service.id, 
+        name: service.name, 
+        isPro: service.isPro, 
+        whatsapp: service.whatsapp,
+        followers: service.followers // Assuming followers array is needed, pass only if it's not circular
+      }, 
+      update 
+    });
+    if (user) {
+      addDoc(collection(db, 'statusViews'), {
+        statusId: update.id,
+        userId: user.uid,
+        userName: user.displayName || 'Anonymous',
+        userAvatar: user.photoURL || '',
+        timestamp: serverTimestamp()
+      }).catch(err => console.error("Error adding status view:", err));
+    }
   };
 
   const handleViewOffer = (service: any) => {
@@ -2844,6 +2899,12 @@ function App() {
               >
                 <Menu className="w-6 h-6" />
               </button>
+              <button 
+                onClick={() => { triggerHaptic(); setShowScanner(true); }}
+                className="p-1 hover:bg-white/10 rounded-lg transition-colors"
+              >
+                <QrCode className="w-6 h-6" />
+              </button>
               <div>
                 <h1 className="text-xl font-bold leading-tight">{t.appName}</h1>
                 <button 
@@ -2881,7 +2942,7 @@ function App() {
                 onClick={() => setShowLangPicker(true)}
                 className="p-2 hover:bg-white/10 rounded-full transition-colors"
               >
-                <Languages className="w-6 h-6" />
+                <Languages className="w-5 h-5" />
               </button>
             </div>
           </div>
@@ -2889,15 +2950,18 @@ function App() {
           {/* Search Bar */}
           <div className="relative">
             <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-              <Search className="h-4 w-4 text-gray-400" />
+              <Search className="h-3 w-3 text-gray-400" />
             </div>
             <input
               type="text"
               placeholder={t.searchPlaceholder}
-              className="block w-full pl-10 pr-3 py-2 border border-transparent rounded-lg leading-5 bg-white text-gray-900 placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-white/20 sm:text-sm transition-all"
+              className={`block w-full pl-10 pr-10 py-2 border border-transparent rounded-lg leading-5 bg-white text-gray-900 placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-white/20 sm:text-sm transition-all ${isListening ? 'animate-pulse ring-2 ring-red-400' : ''}`}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
             />
+            <button onClick={startListening} className={`absolute inset-y-0 right-0 pr-3 flex items-center ${isListening ? 'text-red-500' : 'text-gray-400'}`}>
+              <LucideIcons.Mic className="h-3 w-3" />
+            </button>
             {searchQuery && (
               <button 
                 onClick={() => setSearchQuery('')}
@@ -3435,7 +3499,7 @@ function App() {
         )}
 
         {activeTab === 'owner-panel' && business && (
-          <BusinessOwnerPanel business={business} />
+          <BusinessOwnerPanel business={business} onClose={() => setActiveTab('home')} />
         )}
 
         {activeTab === 'business-registration' && (
@@ -4074,7 +4138,7 @@ function App() {
                       />
                       <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/20 to-transparent flex flex-col justify-end p-4 text-white">
                         <h2 className="text-lg font-bold">{t[selectedCategory.id]} Offers</h2>
-                        <p className="text-xs opacity-90">Discover the best {t[selectedCategory.id].toLowerCase()} near you</p>
+                        <p className="text-xs opacity-90">Discover the best {t[selectedCategory.id]?.toLowerCase() || ''} near you</p>
                       </div>
                     </motion.div>
                   </AnimatePresence>
@@ -4244,13 +4308,14 @@ function App() {
               
               {/* Interaction Buttons for Status Viewer */}
               <div className="absolute right-4 bottom-32 flex flex-col gap-6 text-white z-20 drop-shadow-lg">
-                <button 
+                <motion.button 
                   onClick={() => handleLikeStatus(selectedStatus.update)}
-                  className="flex flex-col items-center gap-1 active:scale-90 transition-transform"
+                  whileTap={{ scale: 1.5, rotate: 10 }}
+                  className="flex flex-col items-center gap-1 transition-transform"
                 >
-                  <ThumbsUp className={`w-6 h-6 ${selectedStatus.update.likes?.includes(user?.uid) ? 'text-[#D32F2F] fill-[#D32F2F]' : ''}`} />
+                  <Heart className={`w-6 h-6 ${selectedStatus.update.likes?.includes(user?.uid) ? 'text-[#D32F2F] fill-[#D32F2F]' : 'text-white'}`} />
                   <span className="text-[10px] font-bold">{selectedStatus.update.likes?.length || 0}</span>
-                </button>
+                </motion.button>
                 <button 
                   onClick={() => handleCommentStatus(selectedStatus.update)}
                   className="flex flex-col items-center gap-1 active:scale-90 transition-transform"
@@ -4259,7 +4324,15 @@ function App() {
                   <span className="text-[10px] font-bold">{selectedStatus.update.comments || 0}</span>
                 </button>
                 <button 
-                  onClick={() => handleShareReel(selectedStatus.update)}
+                  onClick={async () => {
+                    if (navigator.share) {
+                      await navigator.share({
+                        title: 'Status Update',
+                        text: selectedStatus.update.content || 'Check out this status!',
+                        url: window.location.href
+                      });
+                    }
+                  }}
                   className="flex flex-col items-center gap-1 active:scale-90 transition-transform"
                 >
                   <Share2 className="w-6 h-6" />
@@ -4385,6 +4458,20 @@ function App() {
               </div>
 
               <div className="flex-1 overflow-y-auto p-4 space-y-2">
+                <div className={`cursor-pointer flex items-center justify-between gap-4 p-4 rounded-2xl ${isDarkMode ? 'bg-gray-800/50 border-gray-700' : 'bg-white border-gray-200 shadow-sm'} border mb-4`}>
+                  <div className="flex items-center gap-4">
+                    <div className={`w-12 h-12 rounded-xl ${isDarkMode ? 'bg-indigo-500/20 text-indigo-400' : 'bg-indigo-50 text-indigo-600'} flex items-center justify-center`}>
+                      <Smartphone className="w-6 h-6" />
+                    </div>
+                    <span className="font-bold text-sm">Haptics</span>
+                  </div>
+                  <button
+                    onClick={() => setIsHapticsEnabled(!isHapticsEnabled)}
+                    className={`w-12 h-6 rounded-full transition-colors ${isHapticsEnabled ? 'bg-[#D32F2F]' : (isDarkMode ? 'bg-gray-700' : 'bg-gray-300')}`}
+                  >
+                    <div className={`w-4 h-4 rounded-full bg-white transition-transform ${isHapticsEnabled ? 'translate-x-7' : 'translate-x-1'}`} />
+                  </button>
+                </div>
                     {business && (
                       <motion.div 
                         whileHover={{ scale: 1.02 }}
@@ -5616,6 +5703,26 @@ function App() {
                 </div>
                 <h3 className="text-xl font-bold text-gray-900">{user?.displayName || 'User'}</h3>
                 <p className="text-sm text-gray-500">ID: {userId}</p>
+                
+                {/* Prime Membership */}
+                {!userData?.isPrime && (
+                  <div className="mt-4 bg-gradient-to-r from-amber-400 to-yellow-500 rounded-2xl p-4 border border-amber-200 shadow-lg text-white">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <Crown className="w-6 h-6 text-white" />
+                        <span className="font-bold text-sm">Upgrade to Prime</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={upgradeToPrime}
+                        className="px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-amber-600 transition-colors"
+                      >
+                        Upgrade
+                      </button>
+                    </div>
+                    <p className="text-[10px] text-white/80 mt-2 text-left">Unlock exclusive features and benefits.</p>
+                  </div>
+                )}
               </div>
 
               <form onSubmit={handleUpdateProfile} className="space-y-4">
@@ -6464,21 +6571,21 @@ function App() {
 
       <nav className={`fixed bottom-4 left-1/2 -translate-x-1/2 w-[92%] max-w-md ${activeTab === 'reels' ? 'bg-black/80 border-white/10' : (isDarkMode ? 'bg-gray-800/90 border-gray-700' : 'bg-white/90 border-gray-200')} backdrop-blur-xl text-white flex items-center justify-around py-3 px-2 border rounded-3xl z-50 shadow-2xl transition-all duration-300`}>
         <div 
-          onClick={() => setActiveTab('home')}
+          onClick={() => { triggerHaptic(); setActiveTab('home'); }}
           className={`flex-1 flex flex-col items-center gap-1 cursor-pointer transition-colors ${activeTab === 'home' ? 'text-[#D32F2F]' : (isDarkMode ? 'text-gray-400' : 'text-gray-500')} hover:text-[#D32F2F]`}
         >
           <Home className="w-5 h-5" />
           <span className="text-[9px] font-bold">{t.home}</span>
         </div>
         <div 
-          onClick={() => setActiveTab('status')}
+          onClick={() => { triggerHaptic(); setActiveTab('status'); }}
           className={`flex-1 flex flex-col items-center gap-1 cursor-pointer transition-colors ${activeTab === 'status' ? 'text-[#D32F2F]' : (isDarkMode ? 'text-gray-400' : 'text-gray-500')} hover:text-[#D32F2F]`}
         >
           <Play className="w-5 h-5" />
           <span className="text-[9px] font-bold">{t.statusUpdates}</span>
         </div>
         <div 
-          onClick={() => setActiveTab('reels')}
+          onClick={() => { triggerHaptic(); setActiveTab('reels'); }}
           className={`flex-1 flex flex-col items-center gap-1 cursor-pointer transition-colors ${activeTab === 'reels' ? 'text-white' : (isDarkMode ? 'text-gray-400' : 'text-gray-500')} hover:text-[#D32F2F]`}
         >
           <div className={`p-2 rounded-full ${activeTab === 'reels' ? 'bg-[#D32F2F] shadow-lg shadow-[#D32F2F]/40' : 'bg-gray-100 dark:bg-gray-700'} transition-all`}>
@@ -6487,7 +6594,7 @@ function App() {
         </div>
         
         <div 
-          onClick={() => setActiveTab('payments')}
+          onClick={() => { triggerHaptic(); setActiveTab('payments'); }}
           className={`flex-1 flex flex-col items-center gap-1 cursor-pointer transition-colors ${activeTab === 'payments' ? 'text-[#D32F2F]' : (isDarkMode ? 'text-gray-400' : 'text-gray-500')} hover:text-[#D32F2F]`}
         >
           <CreditCard className="w-5 h-5" />
@@ -6495,7 +6602,7 @@ function App() {
         </div>
 
         <div 
-          onClick={() => setActiveTab('orders')}
+          onClick={() => { triggerHaptic(); setActiveTab('orders'); }}
           className={`flex-1 flex flex-col items-center gap-1 cursor-pointer transition-colors ${activeTab === 'orders' ? 'text-[#D32F2F]' : (isDarkMode ? 'text-gray-400' : 'text-gray-500')} hover:text-[#D32F2F]`}
         >
           <ShoppingBag className="w-5 h-5" />
@@ -6646,6 +6753,15 @@ function App() {
           </>
         )}
       </AnimatePresence>
+      {showScanner && (
+        <ScannerOverlay 
+          onClose={() => setShowScanner(false)} 
+          onScan={(data) => {
+            console.log("Scanned:", data);
+            setShowScanner(false);
+          }} 
+        />
+      )}
     </div>
   );
 }

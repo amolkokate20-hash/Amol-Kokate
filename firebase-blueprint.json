@@ -1,5 +1,39 @@
 {
   "entities": {
+    "Poll": {
+      "title": "Poll",
+      "description": "Represents a city poll.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "question": { "type": "string" },
+        "options": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string" },
+              "text": { "type": "string" }
+            }
+          }
+        },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "expiryDate": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "question", "options", "createdAt"]
+    },
+    "PollVote": {
+      "title": "PollVote",
+      "description": "Represents a user's vote in a poll.",
+      "type": "object",
+      "properties": {
+        "pollId": { "type": "string" },
+        "userId": { "type": "string" },
+        "optionId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["pollId", "userId", "optionId", "createdAt"]
+    },
     "User": {
       "title": "User",
       "description": "Represents a user in the application.",
@@ -78,6 +112,10 @@
         "reelPoints": {
           "type": "number",
           "description": "Total points earned from watching reels."
+        },
+        "engagementPoints": {
+          "type": "number",
+          "description": "Total points earned from engagement like polls."
         },
         "viewedReelsPoints": {
           "type": "object",
@@ -513,6 +551,35 @@
         }
       },
       "required": ["title", "message", "createdAt"]
+    },
+    "Driver": {
+      "title": "Driver",
+      "description": "Represents a driver profile.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "name": { "type": "string" },
+        "vehicleType": { "type": "string", "enum": ["auto", "cab"] },
+        "vehicleNumber": { "type": "string" },
+        "isOnline": { "type": "boolean" },
+        "location": { "type": "object", "description": "Current GPS coordinates." },
+        "kycStatus": { "type": "string", "enum": ["pending", "approved", "rejected"] }
+      },
+      "required": ["uid", "name", "vehicleType", "vehicleNumber", "isOnline"]
+    },
+    "Ride": {
+      "title": "Ride",
+      "description": "Represents a ride request and lifecycle.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "driverId": { "type": "string" },
+        "pickup": { "type": "object" },
+        "drop": { "type": "object" },
+        "status": { "type": "string", "enum": ["requested", "accepted", "ongoing", "completed", "cancelled"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "pickup", "drop", "status", "createdAt"]
     }
   },
   "firestore": {
@@ -587,6 +654,30 @@
         "$ref": "#/entities/Notification"
       },
       "description": "Stores push notifications."
+    },
+    "/drivers/{driverId}": {
+      "schema": {
+        "$ref": "#/entities/Driver"
+      },
+      "description": "Stores driver profiles and live location."
+    },
+    "/rides/{rideId}": {
+      "schema": {
+        "$ref": "#/entities/Ride"
+      },
+      "description": "Stores ride requests and status."
+    },
+    "/polls/{pollId}": {
+      "schema": {
+        "$ref": "#/entities/Poll"
+      },
+      "description": "Stores city polls."
+    },
+    "/pollVotes/{voteId}": {
+      "schema": {
+        "$ref": "#/entities/PollVote"
+      },
+      "description": "Stores user votes for polls."
     }
   }
 }

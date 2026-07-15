@@ -2,12 +2,13 @@ import React, { useState, useEffect } from 'react';
 import { collection, onSnapshot } from 'firebase/firestore';
 import { auth, db, googleProvider, handleFirestoreError, OperationType } from '../firebase';
 import { signInWithPopup, signOut } from 'firebase/auth';
-import { MapPin, Search, Store, Tag, Star, UserCircle, LogOut } from 'lucide-react';
+import { MapPin, Search, Store, Tag, Star, UserCircle, LogOut, Car } from 'lucide-react';
 
 import { initialCities } from '../migrate';
 
 export function UserView({ user: propUser }: { user?: any }) {
-  const [selectedCity, setSelectedCity] = useState('');
+  const [selectedCity, setSelectedCity] = useState(() => localStorage.getItem('selectedCity') || '');
+  const [recentCities, setRecentCities] = useState<string[]>(() => JSON.parse(localStorage.getItem('recentCities') || '[]'));
   const [cities, setCities] = useState<any[]>([]);
   const [banners, setBanners] = useState<any[]>([]);
   const [categories, setCategories] = useState<any[]>([]);
@@ -15,6 +16,17 @@ export function UserView({ user: propUser }: { user?: any }) {
   const [searchTerm, setSearchTerm] = useState('');
   const [user, setUser] = useState<any>(propUser || null);
   const [loginError, setLoginError] = useState<string | null>(null);
+
+  useEffect(() => {
+    localStorage.setItem('selectedCity', selectedCity);
+    if (selectedCity) {
+      setRecentCities(prev => {
+        const updated = [selectedCity, ...prev.filter(c => c !== selectedCity)].slice(0, 5);
+        localStorage.setItem('recentCities', JSON.stringify(updated));
+        return updated;
+      });
+    }
+  }, [selectedCity]);
 
   const displayCities = cities.length > 0 ? cities : initialCities;
 
@@ -65,23 +77,44 @@ export function UserView({ user: propUser }: { user?: any }) {
     };
   }, []);
 
+  useEffect(() => {
+    if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          // In a real app, use reverse geocoding here to map coords to a city
+          console.log("Location detected:", position.coords.latitude, position.coords.longitude);
+        },
+        (error) => console.error("Geolocation error:", error)
+      );
+    }
+  }, []);
+
   const selectedCityName = displayCities.find(c => c.id === selectedCity)?.name || 'Select City';
   const cityBanners = banners.filter(b => b.cityId === selectedCity);
-  const cityBusinesses = businesses.filter(b => b.cityId === selectedCity && b.status === 'Approved' && (b.name.toLowerCase().includes(searchTerm.toLowerCase()) || b.category.toLowerCase().includes(searchTerm.toLowerCase())));
+  const cityBusinesses = businesses.filter(b => 
+    b.cityId === selectedCity && 
+    b.status === 'Approved' && 
+    (
+      (b.name?.toLowerCase() || '').includes(searchTerm?.toLowerCase() || '') || 
+      (b.category?.toLowerCase() || '').includes(searchTerm?.toLowerCase() || '')
+    )
+  );
+  const popularCities = displayCities.slice(0, 4);
+  const recentCityObjects = recentCities.map(id => displayCities.find(c => c.id === id)).filter(Boolean);
 
   return (
     <div className="max-w-md mx-auto bg-gray-50 min-h-[800px] border-x border-gray-200 shadow-xl relative overflow-hidden flex flex-col">
       {/* App Header */}
-      <div className="bg-white px-4 py-3 shadow-sm z-10 sticky top-0">
-        <div className="flex justify-between items-center mb-3">
-          <h1 className="text-xl font-bold text-blue-600">My Rewards</h1>
-          <div className="flex items-center gap-2">
-            <div className="flex items-center gap-1 text-gray-600 bg-gray-100 px-3 py-1.5 rounded-full text-sm font-medium cursor-pointer">
+      <div className="bg-white px-4 py-4 shadow-sm z-10 sticky top-0 border-b border-gray-100">
+        <div className="flex justify-between items-center mb-4">
+          <h1 className="text-2xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-indigo-600">My Rewards</h1>
+          <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2 text-gray-700 bg-gray-50 px-4 py-2 rounded-full text-sm font-semibold border border-gray-100 shadow-sm cursor-pointer hover:border-blue-200 transition-colors">
               <MapPin className="w-4 h-4 text-blue-600" />
               <select 
                 value={selectedCity} 
                 onChange={(e) => setSelectedCity(e.target.value)}
-                className="bg-transparent border-none outline-none cursor-pointer appearance-none pr-4"
+                className="bg-transparent border-none outline-none cursor-pointer appearance-none pr-2 font-medium"
               >
                 <option value="" disabled>Select City</option>
                 {displayCities.map(city => <option key={city.id} value={city.id}>{city.name}</option>)}
@@ -90,7 +123,7 @@ export function UserView({ user: propUser }: { user?: any }) {
             {user ? (
               <button 
                 onClick={() => signOut(auth)}
-                className="p-1.5 text-gray-500 hover:bg-gray-100 rounded-full transition-colors"
+                className="p-2 text-gray-500 hover:bg-gray-100 rounded-full transition-colors"
                 title="Logout"
               >
                 <LogOut className="w-5 h-5" />
@@ -98,27 +131,41 @@ export function UserView({ user: propUser }: { user?: any }) {
             ) : (
               <button 
                 onClick={handleLogin}
-                className="p-1.5 text-blue-600 hover:bg-blue-50 rounded-full transition-colors"
+                className="p-2 text-blue-600 hover:bg-blue-50 rounded-full transition-colors"
                 title="Login"
               >
-                <UserCircle className="w-6 h-6" />
+                <UserCircle className="w-7 h-7" />
               </button>
             )}
           </div>
         </div>
         
+        {/* Popular & Recent Cities */}
+        <div className="flex gap-2 overflow-x-auto hide-scrollbar pb-1">
+          {popularCities.map(city => (
+            <button key={city.id} onClick={() => setSelectedCity(city.id)} className={`px-4 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition-all ${selectedCity === city.id ? 'bg-blue-600 text-white shadow-md shadow-blue-200' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}>
+              {city.name}
+            </button>
+          ))}
+          {recentCityObjects.map(city => (
+            <button key={city.id} onClick={() => setSelectedCity(city.id)} className={`px-4 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition-all ${selectedCity === city.id ? 'bg-blue-600 text-white shadow-md shadow-blue-200' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}>
+              {city.name}
+            </button>
+          ))}
+        </div>
+
         {loginError && (
-          <div className="mb-3 p-2 bg-red-50 border border-red-200 text-red-600 rounded-lg text-xs">
+          <div className="mt-3 p-2 bg-red-50 border border-red-200 text-red-600 rounded-lg text-xs">
             {loginError}
           </div>
         )}
 
-        <div className="relative">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 w-5 h-5" />
+        <div className="relative mt-4">
+          <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 w-5 h-5" />
           <input 
             type="text" 
             placeholder="Search shops, categories..." 
-            className="w-full pl-10 pr-4 py-2.5 bg-gray-100 border-none rounded-xl focus:ring-2 focus:ring-blue-500 outline-none text-sm"
+            className="w-full pl-12 pr-4 py-3 bg-gray-50 border border-gray-200 rounded-2xl focus:ring-2 focus:ring-blue-500 outline-none text-sm font-medium transition-all"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
           />
@@ -150,6 +197,15 @@ export function UserView({ user: propUser }: { user?: any }) {
             </div>
           </div>
         )}
+
+        {/* Location-based Ad Placeholder */}
+        <div className="px-4 py-2">
+          <div className="bg-gradient-to-r from-purple-500 to-indigo-600 rounded-2xl p-4 text-white shadow-md">
+            <h3 className="font-bold text-sm">Special Offer for {selectedCityName}</h3>
+            <p className="text-xs opacity-90 mb-2">Get 20% off at local shops!</p>
+            <button className="bg-white text-indigo-600 text-xs font-bold px-3 py-1.5 rounded-lg">View Offer</button>
+          </div>
+        </div>
 
         {/* Categories */}
         <div className="px-4 py-2">
@@ -230,6 +286,14 @@ export function UserView({ user: propUser }: { user?: any }) {
         <button className="flex flex-col items-center gap-1 text-gray-400 hover:text-gray-600">
           <Star className="w-6 h-6" />
           <span className="text-[10px] font-medium">Rewards</span>
+        </button>
+        <button className="flex flex-col items-center gap-1 text-gray-400 hover:text-gray-600">
+          <Car className="w-6 h-6" />
+          <span className="text-[10px] font-medium">Book Ride</span>
+        </button>
+        <button className="flex flex-col items-center gap-1 text-gray-400 hover:text-gray-600">
+          <Car className="w-6 h-6" />
+          <span className="text-[10px] font-medium">Driver</span>
         </button>
         <button className="flex flex-col items-center gap-1 text-gray-400 hover:text-gray-600">
           <div className="w-6 h-6 rounded-full bg-gray-200 border-2 border-white shadow-sm overflow-hidden">
